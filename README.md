@@ -324,7 +324,7 @@ GDO_TEST_SUITE=e2e MYSQL_URL=mysql://gdo:dev@127.0.0.1:3306/gdo gleam test
 ./scripts/prepare_mysql_tls_certs.sh
 docker compose up -d --wait mysql-tls mysql-plain
 GDO_TEST_SUITE=e2e \
-  MYSQL_URL=mysql://gdo:dev@127.0.0.1:3306/gdo_test \
+  MYSQL_URL=mysql://gdo:dev@127.0.0.1:3306/gdo \
   MYSQL_TLS_URL=mysql://gdo:dev@localhost:13307/gdo_test \
   MYSQL_PLAIN_URL=mysql://gdo:dev@127.0.0.1:13308/gdo_test \
   MYSQL_TLS_CA_FILE="$PWD/test/e2e/mysql-tls/ca.pem" \
