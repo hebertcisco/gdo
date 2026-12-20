@@ -193,8 +193,9 @@ pub fn exec(
       case backend(statement) {
         Bound(contract:, statement_state:) ->
           driver.exec(contract, statement_state, params)
-        Unbound ->
-          Ok(result.execution_result(rows_affected: 0, last_insert_id: None))
+        Unbound -> Error(InvalidConfiguration(
+          "A connection-bound statement is required before execution.",
+        ))
       }
     Error(error) -> Error(error)
   }
@@ -216,7 +217,9 @@ pub fn query_all(
       case backend(statement) {
         Bound(contract:, statement_state:) ->
           driver.query_all(contract, statement_state, params)
-        Unbound -> Ok(result.empty_query_result())
+        Unbound -> Error(InvalidConfiguration(
+          "A connection-bound statement is required before querying.",
+        ))
       }
     Error(error) -> Error(error)
   }
