@@ -313,9 +313,20 @@ This project is licensed under the Apache License 2.0. See [LICENSE](./LICENSE).
 From the `gdo` directory:
 
 ```sh
+# Unit tests (SQLite in-memory and isolated logic)
 gleam test
+
+# E2E tests (SQLite file databases and MySQL from MYSQL_URL)
+docker compose up -d mysql
+GDO_TEST_SUITE=e2e MYSQL_URL=mysql://gdo:dev@127.0.0.1:3306/gdo gleam test
+
 gleam format --check src test
 ```
+
+The E2E suite uses the same `MYSQL_URL` format as the application, including
+URL-encoded credentials when they contain reserved characters. The GitHub
+Actions workflow starts a MySQL service and runs both suites separately;
+SQLite E2E coverage uses temporary file databases and needs no separate server.
 
 ### Local databases
 
