@@ -570,8 +570,7 @@ pub fn statement_exec_test() {
     False -> Nil
     True -> {
       let assert Ok(stmt) = statement.prepare("update users set active = ?")
-      let assert Error(exec_error) =
-        statement.exec(stmt, [Positional(Int(1))])
+      let assert Error(exec_error) = statement.exec(stmt, [Positional(Int(1))])
       let assert Error(query_error) = statement.query_all(stmt, [])
 
       assert error.message(exec_error)
