@@ -7,6 +7,24 @@ pub type Connection {
   Connection(inner: Dynamic)
 }
 
+pub type Lifecycle {
+  Lifecycle(inner: Dynamic)
+}
+
+pub fn lifecycle_new() -> Lifecycle {
+  Lifecycle(lifecycle_new_raw())
+}
+
+pub fn lifecycle_get(lifecycle: Lifecycle) -> Int {
+  let Lifecycle(inner) = lifecycle
+  lifecycle_get_raw(inner)
+}
+
+pub fn lifecycle_set(lifecycle: Lifecycle, state: Int) -> Nil {
+  let Lifecycle(inner) = lifecycle
+  lifecycle_set_raw(inner, state)
+}
+
 pub type SqliteNativeError {
   SqliteNativeError(code: Int, message: String, offset: Int)
 }
@@ -159,3 +177,15 @@ fn mysql_query_raw(
 fn mysql_last_insert_id_raw(
   connection: Dynamic,
 ) -> Result(Option(Int), MySqlNativeError)
+
+@external(erlang, "gdo_erl", "lifecycle_new")
+@external(javascript, "../gdo_js.mjs", "lifecycleNew")
+fn lifecycle_new_raw() -> Dynamic
+
+@external(erlang, "gdo_erl", "lifecycle_get")
+@external(javascript, "../gdo_js.mjs", "lifecycleGet")
+fn lifecycle_get_raw(cell: Dynamic) -> Int
+
+@external(erlang, "gdo_erl", "lifecycle_set")
+@external(javascript, "../gdo_js.mjs", "lifecycleSet")
+fn lifecycle_set_raw(cell: Dynamic, state: Int) -> Nil
