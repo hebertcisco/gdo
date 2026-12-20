@@ -46,7 +46,7 @@ services:
     volumes:
       - mysql_plain_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "--host=127.0.0.1", "--user=root", "--password=root", "--silent"]
+      test: ["CMD", "mysqladmin", "ping", "--host=127.0.0.1", "--user=root", "--password=root", "--ssl-mode=DISABLED", "--silent"]
       interval: 5s
       timeout: 5s
       retries: 20
