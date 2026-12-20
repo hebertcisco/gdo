@@ -74,14 +74,43 @@ mysql_open(Host, Port, Database, Username, Password, TlsMode, Options) ->
          {connect_mode, synchronous}] ++
         mysql_ssl_options(TlsMode, Options) ++
         mysql_client_options(Options),
-    case mysql:start_link(MysqlOptions) of
+    case mysql_start_link(MysqlOptions) of
         {ok, Connection} ->
+            link(Connection),
             {ok, Connection};
         ignore ->
             {error, {my_sql_native_error, none, none,
                      <<"MySQL connection start returned ignore.">>}};
         {error, Reason} ->
             {error, mysql_native_error(Reason)}
+    end.
+
+%% The mysql client performs a synchronous TLS handshake in a linked worker.
+%% Its worker currently exits on some TLS alerts, which otherwise propagates
+%% through start_link and can crash the caller. Isolate that link and return the
+%% handshake failure as a regular connection error.
+mysql_start_link(Options) ->
+    Parent = self(),
+    Ref = make_ref(),
+    _Worker = spawn(fun() ->
+        process_flag(trap_exit, true),
+        Result =
+            try mysql:start_link(Options) of
+                Value -> Value
+            catch
+                Class:Reason -> {error, {Class, Reason}}
+            end,
+        case Result of
+            {ok, Connection} -> unlink(Connection);
+            _ -> ok
+        end,
+        Parent ! {Ref, Result}
+    end),
+    receive
+        {Ref, {error, {Class, Reason}}} ->
+            {error, {Class, Reason}};
+        {Ref, Result} ->
+            Result
     end.
 
 mysql_close(Connection) ->
@@ -196,7 +225,9 @@ mysql_ssl_options(_, _Options) ->
 
 mysql_verified_ssl_options(Options) ->
     SslOptions =
-        [{verify, verify_peer}] ++
+        [{verify, verify_peer},
+         {customize_hostname_check,
+          [{match_fun, public_key:pkix_verify_hostname_match_fun(https)}]}] ++
         maybe_ssl_cacertfile(Options),
     [{ssl, SslOptions}].
 

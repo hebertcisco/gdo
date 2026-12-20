@@ -37,9 +37,17 @@ jobs:
       - run: gleam build
       - name: Run unit tests
         run: gleam test
+      - name: Create MySQL TLS test certificates
+        run: ./scripts/prepare_mysql_tls_certs.sh
+      - name: Start MySQL TLS and plaintext fixtures
+        run: docker compose up --detach --wait mysql-tls mysql-plain
       - name: Run end-to-end tests
         env:
           GDO_TEST_SUITE: e2e
-          MYSQL_URL: mysql://gdo:dev@127.0.0.1:3306/gdo_test
+          MYSQL_URL: mysql://gdo:dev@127.0.0.1:13308/gdo_test
+          MYSQL_TLS_URL: mysql://gdo:dev@localhost:13307/gdo_test
+          MYSQL_PLAIN_URL: mysql://gdo:dev@127.0.0.1:13308/gdo_test
+          MYSQL_TLS_CA_FILE: ${{ github.workspace }}/test/e2e/mysql-tls/ca.pem
+          MYSQL_TLS_INVALID_CA_FILE: ${{ github.workspace }}/test/e2e/mysql-tls/invalid-ca.pem
         run: gleam test
       - run: gleam format --check src test
