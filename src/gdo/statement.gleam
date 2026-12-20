@@ -194,9 +194,10 @@ pub fn exec(
         Ok(_) -> driver.exec(contract, statement_state, params)
         Error(error) -> Error(error)
       }
-    Unbound -> Error(InvalidConfiguration(
-      "A connection-bound statement is required before execution.",
-    ))
+    Unbound ->
+      Error(InvalidConfiguration(
+        "A connection-bound statement is required before execution.",
+      ))
   }
 }
 
@@ -217,9 +218,10 @@ pub fn query_all(
         Ok(_) -> driver.query_all(contract, statement_state, params)
         Error(error) -> Error(error)
       }
-    Unbound -> Error(InvalidConfiguration(
-      "A connection-bound statement is required before querying.",
-    ))
+    Unbound ->
+      Error(InvalidConfiguration(
+        "A connection-bound statement is required before querying.",
+      ))
   }
 }
 
