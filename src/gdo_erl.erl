@@ -74,7 +74,7 @@ mysql_open(Host, Port, Database, Username, Password, TlsMode, Options) ->
          {connect_mode, synchronous}] ++
         mysql_ssl_options(TlsMode, Options) ++
         mysql_client_options(Options),
-    case mysql:start_link(MysqlOptions) of
+    try mysql:start_link(MysqlOptions) of
         {ok, Connection} ->
             {ok, Connection};
         ignore ->
@@ -82,6 +82,9 @@ mysql_open(Host, Port, Database, Username, Password, TlsMode, Options) ->
                      <<"MySQL connection start returned ignore.">>}};
         {error, Reason} ->
             {error, mysql_native_error(Reason)}
+    catch
+        Class:Reason ->
+            {error, mysql_native_error({Class, Reason})}
     end.
 
 mysql_close(Connection) ->
@@ -196,7 +199,9 @@ mysql_ssl_options(_, _Options) ->
 
 mysql_verified_ssl_options(Options) ->
     SslOptions =
-        [{verify, verify_peer}] ++
+        [{verify, verify_peer},
+         {customize_hostname_check,
+          [{match_fun, public_key:pkix_verify_hostname_match_fun(https)}]}] ++
         maybe_ssl_cacertfile(Options),
     [{ssl, SslOptions}].
 

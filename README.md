@@ -320,6 +320,17 @@ gleam test
 docker compose up -d mysql
 GDO_TEST_SUITE=e2e MYSQL_URL=mysql://gdo:dev@127.0.0.1:3306/gdo gleam test
 
+# TLS E2E fixtures (requires OpenSSL and Docker Compose)
+./scripts/prepare_mysql_tls_certs.sh
+docker compose up -d --wait mysql-tls mysql-plain
+GDO_TEST_SUITE=e2e \
+  MYSQL_URL=mysql://gdo:dev@127.0.0.1:3306/gdo_test \
+  MYSQL_TLS_URL=mysql://gdo:dev@localhost:3307/gdo_test \
+  MYSQL_PLAIN_URL=mysql://gdo:dev@127.0.0.1:3308/gdo_test \
+  MYSQL_TLS_CA_FILE="$PWD/test/e2e/mysql-tls/ca.pem" \
+  MYSQL_TLS_INVALID_CA_FILE="$PWD/test/e2e/mysql-tls/invalid-ca.pem" \
+  gleam test
+
 gleam format --check src test
 ```
 
@@ -327,6 +338,10 @@ The E2E suite uses the same `MYSQL_URL` format as the application, including
 URL-encoded credentials when they contain reserved characters. The GitHub
 Actions workflow starts a MySQL service and runs both suites separately;
 SQLite E2E coverage uses temporary file databases and needs no separate server.
+MySQL `require_tls` and `prefer_tls` both verify the trusted certificate chain
+and hostname. Erlang's MySQL client cannot safely authenticate a plaintext
+downgrade, so `prefer_tls` also fails when the server does not support TLS; it
+does not retry without encryption.
 
 ### Local databases
 

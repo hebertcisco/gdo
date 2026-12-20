@@ -6,6 +6,7 @@ import gdo/result
 import gdo/row
 import gdo/value.{Int, Named, Positional, String}
 import gleam/option.{None, Some}
+import gleam/string
 import support/mysql
 import support/suite
 
@@ -39,9 +40,25 @@ fn config_with_tls(
   |> connection.with_option("ssl_cacertfile", ca_file)
 }
 
+fn config_with_host(
+  endpoint: MysqlEndpoint,
+  host: String,
+) -> connection.ConnectionConfig {
+  let MysqlEndpoint(port:, database:, authentication:, ..) = endpoint
+  connection.server(
+    driver.MySql,
+    host,
+    port,
+    database,
+    authentication,
+    connection.require_tls(),
+  )
+}
+
 fn assert_connection_succeeds(config: connection.ConnectionConfig) {
   let assert Ok(conn) = connection.open(config)
   let assert Ok(_) = connection.close(conn)
+  Nil
 }
 
 pub fn mysql_tls_modes_require_verified_tls_integration_test() {
@@ -51,6 +68,7 @@ pub fn mysql_tls_modes_require_verified_tls_integration_test() {
       let assert Ok(tls_url) = envoy.get("MYSQL_TLS_URL")
       let assert Ok(plain_url) = envoy.get("MYSQL_PLAIN_URL")
       let assert Ok(ca_file) = envoy.get("MYSQL_TLS_CA_FILE")
+      let assert Ok(invalid_ca_file) = envoy.get("MYSQL_TLS_INVALID_CA_FILE")
       let assert Ok(tls_config) = mysql.config_from_url(tls_url)
       let assert Ok(plain_config) = mysql.config_from_url(plain_url)
       let tls_endpoint = endpoint(tls_config)
@@ -61,6 +79,12 @@ pub fn mysql_tls_modes_require_verified_tls_integration_test() {
         connection.require_tls(),
         ca_file,
       ))
+
+      // The TLS fixture's certificate is valid only for localhost.
+      let invalid_hostname =
+        config_with_host(tls_endpoint, "127.0.0.1")
+        |> connection.with_option("ssl_cacertfile", ca_file)
+      let assert Error(_) = connection.open(invalid_hostname)
       assert_connection_succeeds(config_with_tls(
         tls_endpoint,
         connection.prefer_tls(),
@@ -87,8 +111,14 @@ pub fn mysql_tls_modes_require_verified_tls_integration_test() {
           authentication,
           connection.prefer_tls(),
         )
-      let assert Error(_) = connection.open(require_plain)
-      let assert Error(_) = connection.open(prefer_plain)
+      let assert Error(error.ConnectionError(message:, ..)) =
+        connection.open(require_plain)
+      assert string.contains(string.lowercase(message), "ssl")
+      // mysql's Erlang client cannot safely downgrade after negotiation. prefer_tls
+      // therefore also fails against a plaintext-only server; it never retries plaintext.
+      let assert Error(error.ConnectionError(message:, ..)) =
+        connection.open(prefer_plain)
+      assert string.contains(string.lowercase(message), "ssl")
 
       let MysqlEndpoint(host:, port:, database:, authentication:) = tls_endpoint
       let bad_ca =
@@ -102,6 +132,18 @@ pub fn mysql_tls_modes_require_verified_tls_integration_test() {
         )
         |> connection.with_option("ssl_cacertfile", "/tmp/gdo-missing-ca.pem")
       let assert Error(_) = connection.open(bad_ca)
+
+      let invalid_ca =
+        connection.server(
+          driver.MySql,
+          host,
+          port,
+          database,
+          authentication,
+          connection.require_tls(),
+        )
+        |> connection.with_option("ssl_cacertfile", invalid_ca_file)
+      let assert Error(error.ConnectionError(..)) = connection.open(invalid_ca)
       Nil
     }
   }
