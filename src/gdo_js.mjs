@@ -4,6 +4,10 @@ import { List, None, Ok, Error as GError } from "./gleam.mjs";
 import { DB } from "https://deno.land/x/sqlite/mod.ts";
 import * as $native from "./gdo/native.mjs";
 
+export function lifecycleNew() { return { state: 0 }; }
+export function lifecycleGet(cell) { return cell.state; }
+export function lifecycleSet(cell, state) { cell.state = state; }
+
 /**
  * @param {string} path
  * @returns {Ok | GError}

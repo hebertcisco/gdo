@@ -10,6 +10,21 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: gdo_test
+          MYSQL_USER: gdo
+          MYSQL_PASSWORD: dev
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --user=root --password=root --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     steps:
       - uses: actions/checkout@v6
       - uses: erlef/setup-beam@v1
@@ -20,5 +35,11 @@ jobs:
           # elixir-version: "1"
       - run: gleam deps download
       - run: gleam build
-      - run: gleam test
+      - name: Run unit tests
+        run: gleam test
+      - name: Run end-to-end tests
+        env:
+          GDO_TEST_SUITE: e2e
+          MYSQL_URL: mysql://gdo:dev@127.0.0.1:3306/gdo_test
+        run: gleam test
       - run: gleam format --check src test
