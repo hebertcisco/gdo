@@ -27,6 +27,7 @@ services:
       - "13307:3306"
     volumes:
       - ${GDO_MYSQL_TLS_DIR:-./test/e2e/mysql-tls}:/tls:ro
+      - mysql_tls_data:/var/lib/mysql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "--host=127.0.0.1", "--user=root", "--password=root", "--silent"]
       interval: 5s
@@ -42,6 +43,8 @@ services:
     command: ["--tls-version="]
     ports:
       - "13308:3306"
+    volumes:
+      - mysql_plain_data:/var/lib/mysql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "--host=127.0.0.1", "--user=root", "--password=root", "--silent"]
       interval: 5s
@@ -50,3 +53,5 @@ services:
 
 volumes:
   mysql_data:
+  mysql_tls_data:
+  mysql_plain_data:
