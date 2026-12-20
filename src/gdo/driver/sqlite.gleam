@@ -109,7 +109,11 @@ fn query_all(
   let assert driver.SqliteStatementState(connection:, sql:) = statement_state
 
   case
-    native.sqlite_query(sql, on: connection, with: to_sqlight_values(sql, params))
+    native.sqlite_query(
+      sql,
+      on: connection,
+      with: to_sqlight_values(sql, params),
+    )
   {
     Ok(rows) ->
       case list.try_map(rows, decode_sqlite_row) {
@@ -164,9 +168,15 @@ fn last_insert_id(
   }
 }
 
-fn to_sqlight_values(sql: String, params: List(value.Param)) -> List(sqlight.Value) {
+fn to_sqlight_values(
+  sql: String,
+  params: List(value.Param),
+) -> List(sqlight.Value) {
   let ordered = case params {
-    [value.Named(_, _), ..] -> statement.named_parameter_order(sql) |> list.unique |> list.map(fn(name) { named_value(params, name) })
+    [value.Named(_, _), ..] ->
+      statement.named_parameter_order(sql)
+      |> list.unique
+      |> list.map(fn(name) { named_value(params, name) })
     _ -> params
   }
   list.map(ordered, fn(param) {
@@ -179,11 +189,12 @@ fn to_sqlight_values(sql: String, params: List(value.Param)) -> List(sqlight.Val
 
 fn named_value(params: List(value.Param), name: String) -> value.Param {
   case params {
-    [value.Named(current, current_value), ..rest] -> case current == name {
-      True -> value.Named(name, current_value)
-      False -> named_value(rest, name)
-    }
-    [_ , ..rest] -> named_value(rest, name)
+    [value.Named(current, current_value), ..rest] ->
+      case current == name {
+        True -> value.Named(name, current_value)
+        False -> named_value(rest, name)
+      }
+    [_, ..rest] -> named_value(rest, name)
     [] -> value.Named(name, value.Null)
   }
 }

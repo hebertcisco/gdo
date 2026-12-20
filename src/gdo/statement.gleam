@@ -4,8 +4,8 @@ import gdo/error.{type Error, InvalidConfiguration}
 import gdo/result
 import gdo/row
 import gdo/value.{type Param, Named, Positional}
-import gleam/list
 import gleam/int
+import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 
@@ -27,6 +27,7 @@ type ScanState {
   Normal
   InSingleQuotedString
   InDoubleQuotedString
+  InBacktickIdentifier
   InLineComment
   InBlockComment
 }
@@ -93,7 +94,9 @@ pub fn validate_params(
 ) -> Result(Nil, Error) {
   let Statement(sql:, placeholder_style:, ..) = statement
   let PlaceholderSummary(positional:, names:) =
-    sql |> string.to_graphemes |> scan_placeholders(Normal, PlaceholderSummary(0, []))
+    sql
+    |> string.to_graphemes
+    |> scan_placeholders(Normal, PlaceholderSummary(0, []))
   case placeholder_style {
     NoParameters ->
       case params {
@@ -117,10 +120,18 @@ pub fn validate_params(
           Error(InvalidConfiguration(
             "Positional statements require positional parameters only.",
           ))
-        False -> case list.length(params) == positional {
-          True -> Ok(Nil)
-          False -> Error(InvalidConfiguration("Expected " <> int.to_string(positional) <> " positional parameters, received " <> int.to_string(list.length(params)) <> "."))
-        }
+        False ->
+          case list.length(params) == positional {
+            True -> Ok(Nil)
+            False ->
+              Error(InvalidConfiguration(
+                "Expected "
+                <> int.to_string(positional)
+                <> " positional parameters, received "
+                <> int.to_string(list.length(params))
+                <> ".",
+              ))
+          }
       }
 
     NamedParameters ->
@@ -141,17 +152,35 @@ pub fn validate_params(
   }
 }
 
-fn validate_named_params(names: List(String), params: List(Param)) -> Result(Nil, Error) {
+fn validate_named_params(
+  names: List(String),
+  params: List(Param),
+) -> Result(Nil, Error) {
   let expected = list.unique(names)
-  let supplied = list.map(params, fn(param) { case param { Named(name, _) -> name Positional(_) -> "" } })
-  case list.length(expected) == list.length(supplied) && list.all(expected, fn(name) { list.contains(supplied, name) }) {
+  let supplied =
+    list.map(params, fn(param) {
+      case param {
+        Named(name, _) -> name
+        Positional(_) -> ""
+      }
+    })
+  case
+    list.length(expected) == list.length(supplied)
+    && list.all(expected, fn(name) { list.contains(supplied, name) })
+  {
     True -> Ok(Nil)
-    False -> Error(InvalidConfiguration("Named parameters must contain exactly one value for each SQL placeholder name."))
+    False ->
+      Error(InvalidConfiguration(
+        "Named parameters must contain exactly one value for each SQL placeholder name.",
+      ))
   }
 }
 
 pub fn named_parameter_order(sql: String) -> List(String) {
-  let PlaceholderSummary(names:, ..) = sql |> string.to_graphemes |> scan_placeholders(Normal, PlaceholderSummary(0, []))
+  let PlaceholderSummary(names:, ..) =
+    sql
+    |> string.to_graphemes
+    |> scan_placeholders(Normal, PlaceholderSummary(0, []))
   list.reverse(names)
 }
 
@@ -269,6 +298,23 @@ fn scan_placeholders(
     ["\"", "\"", ..rest] if state == InDoubleQuotedString ->
       scan_placeholders(rest, InDoubleQuotedString, summary)
 
+    ["\\", _, ..rest]
+      if state == InSingleQuotedString || state == InDoubleQuotedString
+    -> scan_placeholders(rest, state, summary)
+
+    ["`", "`", ..rest] if state == InBacktickIdentifier ->
+      scan_placeholders(rest, InBacktickIdentifier, summary)
+
+    ["`", ..rest] ->
+      case state {
+        Normal -> scan_placeholders(rest, InBacktickIdentifier, summary)
+        InBacktickIdentifier -> scan_placeholders(rest, Normal, summary)
+        _ -> scan_placeholders(rest, state, summary)
+      }
+
+    ["#", ..rest] if state == Normal ->
+      scan_placeholders(rest, InLineComment, summary)
+
     ["'", ..rest] ->
       case state {
         Normal -> scan_placeholders(rest, InSingleQuotedString, summary)
@@ -305,7 +351,11 @@ fn scan_placeholders(
         Normal, True -> {
           let #(name, remaining) = read_identifier([next, ..rest], [])
           let PlaceholderSummary(positional:, names:) = summary
-          scan_placeholders(remaining, Normal, PlaceholderSummary(positional, [name, ..names]))
+          scan_placeholders(
+            remaining,
+            Normal,
+            PlaceholderSummary(positional, [name, ..names]),
+          )
         }
         _, _ -> scan_placeholders([next, ..rest], state, summary)
       }
@@ -314,18 +364,23 @@ fn scan_placeholders(
   }
 }
 
-fn read_identifier(graphemes: List(String), acc: List(String)) -> #(String, List(String)) {
+fn read_identifier(
+  graphemes: List(String),
+  acc: List(String),
+) -> #(String, List(String)) {
   case graphemes {
-    [current, ..rest] -> case is_identifier_part(current) {
-      True -> read_identifier(rest, [current, ..acc])
-      False -> #(string.concat(list.reverse(acc)), graphemes)
-    }
+    [current, ..rest] ->
+      case is_identifier_part(current) {
+        True -> read_identifier(rest, [current, ..acc])
+        False -> #(string.concat(list.reverse(acc)), graphemes)
+      }
     _ -> #(string.concat(list.reverse(acc)), graphemes)
   }
 }
 
 fn is_identifier_part(grapheme: String) -> Bool {
-  is_identifier_start(grapheme) || case ascii_codepoint(grapheme) {
+  is_identifier_start(grapheme)
+  || case ascii_codepoint(grapheme) {
     Ok(codepoint) -> codepoint >= 48 && codepoint <= 57
     Error(_) -> False
   }

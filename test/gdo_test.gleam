@@ -309,11 +309,23 @@ pub fn statement_validates_parameter_counts_test() {
     False -> Nil
     True -> {
       let assert Ok(positional) = statement.prepare("select ? + ?")
-      let assert Error(_) = statement.validate_params(positional, [Positional(Int(1))])
-      let assert Error(_) = statement.validate_params(positional, [Positional(Int(1)), Positional(Int(2)), Positional(Int(3))])
+      let assert Error(_) =
+        statement.validate_params(positional, [Positional(Int(1))])
+      let assert Error(_) =
+        statement.validate_params(positional, [
+          Positional(Int(1)),
+          Positional(Int(2)),
+          Positional(Int(3)),
+        ])
       let assert Ok(named) = statement.prepare("select :left + :right")
-      let assert Error(_) = statement.validate_params(named, [Named("left", Int(1))])
-      let assert Error(_) = statement.validate_params(named, [Named("left", Int(1)), Named("right", Int(2)), Named("extra", Int(3))])
+      let assert Error(_) =
+        statement.validate_params(named, [Named("left", Int(1))])
+      let assert Error(_) =
+        statement.validate_params(named, [
+          Named("left", Int(1)),
+          Named("right", Int(2)),
+          Named("extra", Int(3)),
+        ])
       Nil
     }
   }
@@ -324,8 +336,16 @@ pub fn sqlite_named_parameter_order_and_repeats_test() {
     False -> Nil
     True -> {
       let assert Ok(conn) = gdo.open_sqlite(":memory:")
-      let assert Ok(stmt) = connection.prepare(conn, "select :second as second, :first as first, :first + :first as repeated")
-      let assert Ok(Some(current)) = statement.query_one(stmt, [Named("first", Int(7)), Named("second", Int(3))])
+      let assert Ok(stmt) =
+        connection.prepare(
+          conn,
+          "select :second as second, :first as first, :first + :first as repeated",
+        )
+      let assert Ok(Some(current)) =
+        statement.query_one(stmt, [
+          Named("first", Int(7)),
+          Named("second", Int(3)),
+        ])
       assert row.get_at(current, 0) == Ok(Int(3))
       assert row.get_at(current, 1) == Ok(Int(7))
       assert row.get_at(current, 2) == Ok(Int(14))
@@ -389,6 +409,37 @@ pub fn statement_detects_named_placeholders_only_in_sql_context_test() {
         )
 
       assert statement.placeholder_style(stmt) == statement.NamedParameters
+      Nil
+    }
+  }
+}
+
+pub fn statement_handles_mysql_quoting_and_hash_comments_test() {
+  case suite.is_unit() {
+    False -> Nil
+    True -> {
+      let assert Ok(stmt) =
+        statement.prepare(
+          "select `:identifier` from users where note = 'escaped\\':ignored' # :comment ?\n and id = :id",
+        )
+      assert statement.placeholder_style(stmt) == statement.NamedParameters
+      assert statement.named_parameter_order(statement.sql(stmt)) == ["id"]
+      assert statement.validate_params(stmt, [Named("id", Int(1))]) == Ok(Nil)
+      Nil
+    }
+  }
+}
+
+pub fn statement_ignores_unterminated_mysql_quoted_regions_test() {
+  case suite.is_unit() {
+    False -> Nil
+    True -> {
+      let assert Ok(backtick) = statement.prepare("select `:ignored ?")
+      let assert Ok(comment) = statement.prepare("select 1 # :ignored ?")
+      let assert Ok(quoted) = statement.prepare("select 'escaped\\':ignored ?")
+      assert statement.placeholder_style(backtick) == statement.NoParameters
+      assert statement.placeholder_style(comment) == statement.NoParameters
+      assert statement.placeholder_style(quoted) == statement.NoParameters
       Nil
     }
   }
@@ -905,7 +956,11 @@ pub fn root_sqlite_one_shot_errors_test() {
       // Repeated calls against the same file must release their handles so a
       // subsequent transaction can run normally.
       let assert Ok(_) =
-        gdo.exec_sqlite(database, "drop table if exists lock_check; create table lock_check (id integer)", [])
+        gdo.exec_sqlite(
+          database,
+          "drop table if exists lock_check; create table lock_check (id integer)",
+          [],
+        )
       let assert Ok(conn) = gdo.open_sqlite(database)
       let assert Ok(_) = connection.begin(conn)
       let assert Ok(_) = connection.rollback(conn)

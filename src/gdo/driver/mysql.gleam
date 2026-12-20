@@ -21,6 +21,7 @@ type ScanState {
   Normal
   InSingleQuotedString
   InDoubleQuotedString
+  InBacktickIdentifier
   InLineComment
   InBlockComment
 }
@@ -357,6 +358,41 @@ fn scan_named_placeholders(
         ["\"\"", ..fragments],
         names,
       )
+
+    ["\\", escaped, ..rest]
+      if state == InSingleQuotedString || state == InDoubleQuotedString
+    ->
+      scan_named_placeholders(
+        rest,
+        state,
+        ["\\" <> escaped, ..fragments],
+        names,
+      )
+
+    ["`", "`", ..rest] if state == InBacktickIdentifier ->
+      scan_named_placeholders(
+        rest,
+        InBacktickIdentifier,
+        ["``", ..fragments],
+        names,
+      )
+
+    ["`", ..rest] ->
+      case state {
+        Normal ->
+          scan_named_placeholders(
+            rest,
+            InBacktickIdentifier,
+            ["`", ..fragments],
+            names,
+          )
+        InBacktickIdentifier ->
+          scan_named_placeholders(rest, Normal, ["`", ..fragments], names)
+        _ -> scan_named_placeholders(rest, state, ["`", ..fragments], names)
+      }
+
+    ["#", ..rest] if state == Normal ->
+      scan_named_placeholders(rest, InLineComment, ["#", ..fragments], names)
 
     ["'", ..rest] ->
       case state {
