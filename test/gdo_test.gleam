@@ -874,7 +874,7 @@ pub fn root_sqlite_one_shot_errors_test() {
       // Repeated calls against the same file must release their handles so a
       // subsequent transaction can run normally.
       let assert Ok(_) =
-        gdo.exec_sqlite(database, "create table lock_check (id integer)", [])
+        gdo.exec_sqlite(database, "drop table if exists lock_check; create table lock_check (id integer)", [])
       let assert Ok(conn) = gdo.open_sqlite(database)
       let assert Ok(_) = connection.begin(conn)
       let assert Ok(_) = connection.rollback(conn)
