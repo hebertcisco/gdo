@@ -316,3 +316,42 @@ From the `gdo` directory:
 gleam test
 gleam format --check src test
 ```
+
+### Local databases
+
+The repository includes a Docker Compose setup for MySQL, PostgreSQL, and
+MariaDB. Start all three services from the `gdo` directory with:
+
+```sh
+docker compose up -d
+```
+
+The default connection settings are:
+
+| Service | Host | Port | Database | User | Password |
+| --- | --- | ---: | --- | --- | --- |
+| MySQL | `127.0.0.1` | `3306` | `gdo` | `gdo` | `dev` |
+| PostgreSQL | `127.0.0.1` | `5432` | `gdo` | `gdo` | `dev` |
+| MariaDB | `127.0.0.1` | `3307` | `gdo` | `gdo` | `dev` |
+
+MySQL and MariaDB both use container port `3306`, so MariaDB is published on
+host port `3307` by default. Each service stores data in its own named Docker
+volume. Stop the services with `docker compose down`; to also remove their
+stored data, run `docker compose down --volumes`.
+
+You can override the defaults with environment variables when starting Compose.
+For example:
+
+```sh
+MYSQL_PASSWORD=my-mysql-password \
+POSTGRES_PASSWORD=my-postgres-password \
+MARIADB_PASSWORD=my-mariadb-password \
+docker compose up -d
+```
+
+Available variables are `MYSQL_ROOT_PASSWORD`, `MYSQL_DATABASE`, `MYSQL_USER`,
+`MYSQL_PASSWORD`, `MYSQL_PORT`, `POSTGRES_DB`, `POSTGRES_USER`,
+`POSTGRES_PASSWORD`, `POSTGRES_PORT`, `MARIADB_ROOT_PASSWORD`,
+`MARIADB_DATABASE`, `MARIADB_USER`, `MARIADB_PASSWORD`, and `MARIADB_PORT`.
+The default development passwords are intentionally simple; set your own
+values for environments that need stronger credentials.
