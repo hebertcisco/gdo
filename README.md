@@ -4,6 +4,12 @@
 
 `gdo` is a typed database access library for Gleam.
 
+Use it to access SQLite or MySQL through a consistent `Result`-based API.
+Connections, prepared statements, rows, and errors are represented with Gleam
+types. See the [connection guide](docs/connections.md) for lifecycle and TLS
+details, and the [development guide](docs/development.md) for testing and local
+MySQL setup.
+
 It provides a small, functional API for:
 
 - opening SQLite and MySQL connections
@@ -132,7 +138,9 @@ For one-shot calls there are root helpers for both drivers:
 - `gdo.query_all_mysql`
 
 These helpers open a connection for the operation and return the typed result
-directly.
+directly. SQLite one-shot helpers close their connection before returning. Use
+an explicit connection when several operations should share one session or
+transaction.
 
 ## Statement Workflow
 
@@ -310,74 +318,5 @@ This project is licensed under the Apache License 2.0. See [LICENSE](./LICENSE).
 
 ## Development
 
-From the `gdo` directory:
-
-```sh
-# Unit tests (SQLite in-memory and isolated logic)
-gleam test
-
-# E2E tests (SQLite file databases and MySQL from MYSQL_URL)
-docker compose up -d mysql
-GDO_TEST_SUITE=e2e MYSQL_URL=mysql://gdo:dev@127.0.0.1:3306/gdo gleam test
-
-# TLS E2E fixtures (requires OpenSSL and Docker Compose)
-./scripts/prepare_mysql_tls_certs.sh
-docker compose up -d --wait mysql-tls mysql-plain
-GDO_TEST_SUITE=e2e \
-  MYSQL_URL=mysql://gdo:dev@127.0.0.1:13308/gdo_test \
-  MYSQL_TLS_URL=mysql://gdo:dev@localhost:13307/gdo_test \
-  MYSQL_PLAIN_URL=mysql://gdo:dev@127.0.0.1:13308/gdo_test \
-  MYSQL_TLS_CA_FILE="$PWD/test/e2e/mysql-tls/ca.pem" \
-  MYSQL_TLS_INVALID_CA_FILE="$PWD/test/e2e/mysql-tls/invalid-ca.pem" \
-  gleam test
-
-gleam format --check src test
-```
-
-The E2E suite uses the same `MYSQL_URL` format as the application, including
-URL-encoded credentials when they contain reserved characters. The GitHub
-Actions workflow starts a MySQL service and runs both suites separately;
-SQLite E2E coverage uses temporary file databases and needs no separate server.
-MySQL `require_tls` and `prefer_tls` both verify the trusted certificate chain
-and hostname. Erlang's MySQL client cannot safely authenticate a plaintext
-downgrade, so `prefer_tls` also fails when the server does not support TLS; it
-does not retry without encryption.
-
-### Local databases
-
-The repository includes a Docker Compose setup for MySQL, PostgreSQL, and
-MariaDB. Start all three services from the `gdo` directory with:
-
-```sh
-docker compose up -d
-```
-
-The default connection settings are:
-
-| Service | Host | Port | Database | User | Password |
-| --- | --- | ---: | --- | --- | --- |
-| MySQL | `127.0.0.1` | `3306` | `gdo` | `gdo` | `dev` |
-| PostgreSQL | `127.0.0.1` | `5432` | `gdo` | `gdo` | `dev` |
-| MariaDB | `127.0.0.1` | `3307` | `gdo` | `gdo` | `dev` |
-
-MySQL and MariaDB both use container port `3306`, so MariaDB is published on
-host port `3307` by default. Each service stores data in its own named Docker
-volume. Stop the services with `docker compose down`; to also remove their
-stored data, run `docker compose down --volumes`.
-
-You can override the defaults with environment variables when starting Compose.
-For example:
-
-```sh
-MYSQL_PASSWORD=my-mysql-password \
-POSTGRES_PASSWORD=my-postgres-password \
-MARIADB_PASSWORD=my-mariadb-password \
-docker compose up -d
-```
-
-Available variables are `MYSQL_ROOT_PASSWORD`, `MYSQL_DATABASE`, `MYSQL_USER`,
-`MYSQL_PASSWORD`, `MYSQL_PORT`, `POSTGRES_DB`, `POSTGRES_USER`,
-`POSTGRES_PASSWORD`, `POSTGRES_PORT`, `MARIADB_ROOT_PASSWORD`,
-`MARIADB_DATABASE`, `MARIADB_USER`, `MARIADB_PASSWORD`, and `MARIADB_PORT`.
-The default development passwords are intentionally simple; set your own
-values for environments that need stronger credentials.
+See [docs/development.md](docs/development.md) for unit and E2E commands,
+including MySQL TLS fixtures and formatting checks.
