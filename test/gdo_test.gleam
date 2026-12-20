@@ -839,6 +839,51 @@ pub fn root_query_as_helpers_test() {
   }
 }
 
+pub fn root_sqlite_one_shot_errors_test() {
+  case suite.is_unit() {
+    False -> Nil
+    True -> {
+      let database = sqlite_test_database("root-one-shot-errors")
+      let assert Error(_) =
+        gdo.exec_sqlite(database, "insert into missing_table values (1)", [])
+      let assert Error(_) =
+        gdo.query_one_sqlite(database, "select * from missing_table", [])
+      let assert Error(_) =
+        gdo.query_all_sqlite(database, "select * from missing_table", [])
+      let decoder =
+        decode.map2(
+          decode.column_at(0, using: decode.int()),
+          decode.column_at(1, using: decode.string()),
+          with: fn(id, name) { #(id, name) },
+        )
+      let assert Error(_) =
+        gdo.query_one_sqlite_as(
+          database,
+          "select * from missing_table",
+          [],
+          using: decoder,
+        )
+      let assert Error(_) =
+        gdo.query_all_sqlite_as(
+          database,
+          "select * from missing_table",
+          [],
+          using: decoder,
+        )
+
+      // Repeated calls against the same file must release their handles so a
+      // subsequent transaction can run normally.
+      let assert Ok(_) =
+        gdo.exec_sqlite(database, "create table lock_check (id integer)", [])
+      let assert Ok(conn) = gdo.open_sqlite(database)
+      let assert Ok(_) = connection.begin(conn)
+      let assert Ok(_) = connection.rollback(conn)
+      let assert Ok(_) = connection.close(conn)
+      Nil
+    }
+  }
+}
+
 pub fn sqlite_transaction_commit_persists_rows_test() {
   case suite.is_unit() {
     False -> Nil

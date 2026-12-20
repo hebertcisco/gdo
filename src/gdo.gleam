@@ -67,10 +67,9 @@ pub fn exec_sqlite(
   sql: String,
   params: List(Param),
 ) -> Result(result.ExecutionResult, Error) {
-  case open_sqlite(database) {
-    Ok(connection) -> connection.exec(connection, sql, params)
-    Error(error) -> Error(error)
-  }
+  with_sqlite_connection(database, fn(connection) {
+    connection.exec(connection, sql, params)
+  })
 }
 
 pub fn query_one_sqlite(
@@ -78,10 +77,9 @@ pub fn query_one_sqlite(
   sql: String,
   params: List(Param),
 ) -> Result(Option(row.Row), Error) {
-  case open_sqlite(database) {
-    Ok(connection) -> connection.query_one(connection, sql, params)
-    Error(error) -> Error(error)
-  }
+  with_sqlite_connection(database, fn(connection) {
+    connection.query_one(connection, sql, params)
+  })
 }
 
 pub fn query_all_sqlite(
@@ -89,10 +87,9 @@ pub fn query_all_sqlite(
   sql: String,
   params: List(Param),
 ) -> Result(result.QueryResult, Error) {
-  case open_sqlite(database) {
-    Ok(connection) -> connection.query_all(connection, sql, params)
-    Error(error) -> Error(error)
-  }
+  with_sqlite_connection(database, fn(connection) {
+    connection.query_all(connection, sql, params)
+  })
 }
 
 pub fn query_one_sqlite_as(
@@ -101,11 +98,9 @@ pub fn query_one_sqlite_as(
   params: List(Param),
   using decoder: decode.Decoder(a),
 ) -> Result(Option(a), Error) {
-  case open_sqlite(database) {
-    Ok(connection) ->
-      connection.query_one_as(connection, sql, params, using: decoder)
-    Error(error) -> Error(error)
-  }
+  with_sqlite_connection(database, fn(connection) {
+    connection.query_one_as(connection, sql, params, using: decoder)
+  })
 }
 
 pub fn query_all_sqlite_as(
@@ -114,10 +109,29 @@ pub fn query_all_sqlite_as(
   params: List(Param),
   using decoder: decode.Decoder(a),
 ) -> Result(List(a), Error) {
+  with_sqlite_connection(database, fn(connection) {
+    connection.query_all_as(connection, sql, params, using: decoder)
+  })
+}
+
+fn with_sqlite_connection(
+  database: String,
+  operation: fn(connection.Connection) -> Result(a, Error),
+) -> Result(a, Error) {
   case open_sqlite(database) {
-    Ok(connection) ->
-      connection.query_all_as(connection, sql, params, using: decoder)
     Error(error) -> Error(error)
+    Ok(conn) -> {
+      let operation_result = operation(conn)
+      let close_result = connection.close(conn)
+      case operation_result {
+        Error(error) -> Error(error)
+        Ok(value) ->
+          case close_result {
+            Ok(_) -> Ok(value)
+            Error(error) -> Error(error)
+          }
+      }
+    }
   }
 }
 
