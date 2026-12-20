@@ -304,6 +304,37 @@ pub fn statement_validates_named_params_test() {
   }
 }
 
+pub fn statement_validates_parameter_counts_test() {
+  case suite.is_unit() {
+    False -> Nil
+    True -> {
+      let assert Ok(positional) = statement.prepare("select ? + ?")
+      let assert Error(_) = statement.validate_params(positional, [Positional(Int(1))])
+      let assert Error(_) = statement.validate_params(positional, [Positional(Int(1)), Positional(Int(2)), Positional(Int(3))])
+      let assert Ok(named) = statement.prepare("select :left + :right")
+      let assert Error(_) = statement.validate_params(named, [Named("left", Int(1))])
+      let assert Error(_) = statement.validate_params(named, [Named("left", Int(1)), Named("right", Int(2)), Named("extra", Int(3))])
+      Nil
+    }
+  }
+}
+
+pub fn sqlite_named_parameter_order_and_repeats_test() {
+  case suite.is_unit() {
+    False -> Nil
+    True -> {
+      let assert Ok(conn) = gdo.open_sqlite(":memory:")
+      let assert Ok(stmt) = connection.prepare(conn, "select :second as second, :first as first, :first + :first as repeated")
+      let assert Ok(Some(current)) = statement.query_one(stmt, [Named("first", Int(7)), Named("second", Int(3))])
+      assert row.get_at(current, 0) == Ok(Int(3))
+      assert row.get_at(current, 1) == Ok(Int(7))
+      assert row.get_at(current, 2) == Ok(Int(14))
+      let assert Ok(_) = connection.close(conn)
+      Nil
+    }
+  }
+}
+
 pub fn statement_rejects_wrong_param_style_test() {
   case suite.is_unit() {
     False -> Nil
