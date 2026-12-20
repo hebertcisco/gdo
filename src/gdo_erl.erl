@@ -66,7 +66,7 @@ sqlite_query(Sql, Connection, Arguments) ->
 
 mysql_open(Host, Port, Database, Username, Password, TlsMode, Options) ->
     MysqlOptions =
-        [{host, Host},
+        [{host, binary_to_list(Host)},
          {port, Port},
          {user, Username},
          {password, Password},
@@ -94,7 +94,7 @@ mysql_close(Connection) ->
 
 mysql_exec(Sql, Connection, Arguments) ->
     Params = mysql_params(Arguments),
-    case mysql:query(Connection, Sql, Params) of
+    case mysql_query_call(Connection, Sql, Params) of
         ok ->
             {ok, mysql_execution_result(Connection)};
         {ok, _Columns, _Rows} ->
@@ -107,7 +107,7 @@ mysql_exec(Sql, Connection, Arguments) ->
 
 mysql_query(Sql, Connection, Arguments) ->
     Params = mysql_params(Arguments),
-    case mysql:query(Connection, Sql, Params) of
+    case mysql_query_call(Connection, Sql, Params) of
         ok ->
             {ok, {my_sql_query_result, [], []}};
         {ok, Columns, Rows} ->
@@ -117,6 +117,9 @@ mysql_query(Sql, Connection, Arguments) ->
         {error, Reason} ->
             {error, mysql_native_error(Reason)}
     end.
+
+mysql_query_call(Connection, Sql, []) -> mysql:query(Connection, Sql);
+mysql_query_call(Connection, Sql, Params) -> mysql:query(Connection, Sql, Params).
 
 mysql_last_insert_id(Connection) ->
     {ok, maybe_insert_id(mysql:insert_id(Connection))}.
