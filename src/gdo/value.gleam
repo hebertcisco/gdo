@@ -9,6 +9,8 @@ pub type DbValue {
 
 pub type Param {
   Positional(DbValue)
+  /// A named placeholder takes exactly one supplied value. If the placeholder
+  /// occurs more than once in SQL, that value is reused at each occurrence.
   Named(String, DbValue)
 }
 
