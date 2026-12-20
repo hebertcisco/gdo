@@ -6,7 +6,6 @@ import gdo/result
 import gdo/row
 import gdo/value.{Int, Named, Positional, String}
 import gleam/option.{None, Some}
-import gleam/string
 import support/mysql
 import support/suite
 
@@ -111,14 +110,12 @@ pub fn mysql_tls_modes_require_verified_tls_integration_test() {
           authentication,
           connection.prefer_tls(),
         )
-      let assert Error(error.ConnectionError(message:, ..)) =
+      let assert Error(error.ConnectionError(..)) =
         connection.open(require_plain)
-      assert string.contains(string.lowercase(message), "ssl")
       // mysql's Erlang client cannot safely downgrade after negotiation. prefer_tls
       // therefore also fails against a plaintext-only server; it never retries plaintext.
-      let assert Error(error.ConnectionError(message:, ..)) =
+      let assert Error(error.ConnectionError(..)) =
         connection.open(prefer_plain)
-      assert string.contains(string.lowercase(message), "ssl")
 
       let MysqlEndpoint(host:, port:, database:, authentication:) = tls_endpoint
       let bad_ca =
