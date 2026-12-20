@@ -4,5 +4,8 @@
 erl_crash.dump
 .DS_Store
 tmp/
+*.sqlite
+*.sqlite3
+*.db
 .env
 /test/e2e/mysql-tls/

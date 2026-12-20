@@ -11,7 +11,7 @@ import gleam/option.{type Option}
 
 pub const package_name = "gdo"
 
-pub const version = "0.1.0"
+pub const version = "0.2.0"
 
 pub fn sqlite(database: String) -> connection.ConnectionConfig {
   connection.sqlite(database)

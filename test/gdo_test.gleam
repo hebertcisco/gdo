@@ -570,10 +570,14 @@ pub fn statement_exec_test() {
     False -> Nil
     True -> {
       let assert Ok(stmt) = statement.prepare("update users set active = ?")
-      let assert Ok(exec_result) = statement.exec(stmt, [Positional(Int(1))])
+      let assert Error(exec_error) =
+        statement.exec(stmt, [Positional(Int(1))])
+      let assert Error(query_error) = statement.query_all(stmt, [])
 
-      assert result.rows_affected(exec_result) == 0
-      assert result.last_insert_id(exec_result) == None
+      assert error.message(exec_error)
+        == "A connection-bound statement is required before execution."
+      assert error.message(query_error)
+        == "A connection-bound statement is required before querying."
       Nil
     }
   }

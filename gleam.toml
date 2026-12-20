@@ -1,5 +1,5 @@
 name = "gdo"
-version = "0.1.0"
+version = "0.2.0"
 description = "A database access library for Gleam with a typed, functional API."
 licences = ["Apache-2.0"]
 repository = { type = "github", user = "hebertcisco", repo = "gdo" }
