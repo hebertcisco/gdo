@@ -592,6 +592,33 @@ pub fn sqlite_transaction_rollback_discards_rows_test() {
   assert result.row_count(query_result) == 0
 }
 
+pub fn sqlite_transaction_lifecycle_is_shared_across_aliases_test() {
+  let assert Ok(original) = gdo.open_sqlite(":memory:")
+  let alias = original
+  let assert Ok(active) = connection.begin(original)
+  assert connection.in_transaction(alias)
+  assert connection.in_transaction(active)
+  let assert Error(_) = connection.begin(alias)
+  let assert Ok(committed) = connection.commit(alias)
+  assert connection.in_transaction(active) == False
+  assert connection.in_transaction(committed) == False
+
+  let assert Ok(active_again) = connection.begin(alias)
+  assert connection.in_transaction(original)
+  let assert Ok(rolled_back) = connection.rollback(original)
+  assert connection.in_transaction(active_again) == False
+  assert connection.in_transaction(rolled_back) == False
+}
+
+pub fn sqlite_close_is_shared_across_aliases_test() {
+  let assert Ok(original) = gdo.open_sqlite(":memory:")
+  let alias = original
+  let assert Ok(_) = connection.close(original)
+  let assert Error(_) = connection.exec(alias, "select 1", [])
+  let assert Error(_) = connection.close(alias)
+  assert connection.in_transaction(alias) == False
+}
+
 pub fn sqlite_transaction_backend_failures_use_transaction_error_test() {
   let assert Ok(conn) = gdo.open_sqlite(":memory:")
   let assert Ok(_) = connection.exec(conn, "BEGIN", [])
@@ -764,7 +791,9 @@ pub fn mysql_transactions_and_errors_integration_test() {
           "create table gdo_issue18_ledger (id integer primary key auto_increment, email varchar(255) not null unique, note text not null)",
           [],
         )
+      let alias = conn
       let assert Ok(conn) = connection.begin(conn)
+      assert connection.in_transaction(alias)
       let assert Ok(_) =
         connection.exec(
           conn,
@@ -774,8 +803,11 @@ pub fn mysql_transactions_and_errors_integration_test() {
             Positional(String("committed")),
           ],
         )
-      let assert Ok(conn) = connection.commit(conn)
+      let assert Ok(conn) = connection.commit(alias)
+      assert connection.in_transaction(conn) == False
+      let alias = conn
       let assert Ok(conn) = connection.begin(conn)
+      assert connection.in_transaction(alias)
       let assert Ok(_) =
         connection.exec(
           conn,
@@ -785,7 +817,8 @@ pub fn mysql_transactions_and_errors_integration_test() {
             Positional(String("rolled back")),
           ],
         )
-      let assert Ok(conn) = connection.rollback(conn)
+      let assert Ok(conn) = connection.rollback(alias)
+      assert connection.in_transaction(conn) == False
       let assert Error(err) =
         connection.exec(
           conn,
@@ -806,7 +839,10 @@ pub fn mysql_transactions_and_errors_integration_test() {
       let assert error.QueryError(..) = err
       assert error.code(err) != None
       assert error.sqlstate(err) != None
+      let alias = conn
       assert connection.close(conn) == Ok(Nil)
+      let assert Error(_) = connection.exec(alias, "select 1", [])
+      Nil
     }
     Error(_) -> Nil
   }
