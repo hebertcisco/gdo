@@ -1,5 +1,5 @@
-import gdo/connection
 import envoy
+import gdo/connection
 import gdo/driver
 import gdo/error
 import gdo/result
@@ -8,6 +8,41 @@ import gdo/value.{Int, Named, Positional, String}
 import gleam/option.{None, Some}
 import support/mysql
 import support/suite
+
+type MysqlEndpoint {
+  MysqlEndpoint(
+    host: String,
+    port: Int,
+    database: String,
+    authentication: driver.Authentication,
+  )
+}
+
+fn endpoint(config: connection.ConnectionConfig) -> MysqlEndpoint {
+  let assert driver.ServerDatabase(driver.NetworkEndpoint(
+    host:,
+    port:,
+    database:,
+    authentication:,
+    ..,
+  )) = connection.config_target(config)
+  MysqlEndpoint(host:, port:, database:, authentication:)
+}
+
+fn config_with_tls(
+  endpoint: MysqlEndpoint,
+  tls: driver.TransportSecurity,
+  ca_file: String,
+) -> connection.ConnectionConfig {
+  let MysqlEndpoint(host:, port:, database:, authentication:) = endpoint
+  connection.server(driver.MySql, host, port, database, authentication, tls)
+  |> connection.with_option("ssl_cacertfile", ca_file)
+}
+
+fn assert_connection_succeeds(config: connection.ConnectionConfig) {
+  let assert Ok(conn) = connection.open(config)
+  let assert Ok(_) = connection.close(conn)
+}
 
 pub fn mysql_tls_modes_require_verified_tls_integration_test() {
   case suite.is_e2e() {
@@ -18,21 +53,53 @@ pub fn mysql_tls_modes_require_verified_tls_integration_test() {
       let assert Ok(ca_file) = envoy.get("MYSQL_TLS_CA_FILE")
       let assert Ok(tls_config) = mysql.config_from_url(tls_url)
       let assert Ok(plain_config) = mysql.config_from_url(plain_url)
-      let assert driver.ServerDatabase(driver.NetworkEndpoint(host:, port:, database:, authentication:, ..)) = connection.config_target(tls_config)
-      let tls_config = connection.server(driver.MySql, host, port, database, authentication, connection.require_tls())
-        |> connection.with_option("ssl_cacertfile", ca_file)
-      let assert Ok(conn) = connection.open(tls_config)
-      let assert Ok(_) = connection.close(conn)
-      let prefer_config = connection.server(driver.MySql, host, port, database, authentication, connection.prefer_tls())
-        |> connection.with_option("ssl_cacertfile", ca_file)
-      let assert Ok(conn) = connection.open(prefer_config)
-      let assert Ok(_) = connection.close(conn)
-      let assert driver.ServerDatabase(driver.NetworkEndpoint(host: plain_host, port: plain_port, database: plain_db, authentication: plain_auth, ..)) = connection.config_target(plain_config)
-      let require_plain = connection.server(driver.MySql, plain_host, plain_port, plain_db, plain_auth, connection.require_tls())
+      let tls_endpoint = endpoint(tls_config)
+      let plain_endpoint = endpoint(plain_config)
+
+      assert_connection_succeeds(config_with_tls(
+        tls_endpoint,
+        connection.require_tls(),
+        ca_file,
+      ))
+      assert_connection_succeeds(config_with_tls(
+        tls_endpoint,
+        connection.prefer_tls(),
+        ca_file,
+      ))
+
+      let MysqlEndpoint(host:, port:, database:, authentication:) =
+        plain_endpoint
+      let require_plain =
+        connection.server(
+          driver.MySql,
+          host,
+          port,
+          database,
+          authentication,
+          connection.require_tls(),
+        )
+      let prefer_plain =
+        connection.server(
+          driver.MySql,
+          host,
+          port,
+          database,
+          authentication,
+          connection.prefer_tls(),
+        )
       let assert Error(_) = connection.open(require_plain)
-      let prefer_plain = connection.server(driver.MySql, plain_host, plain_port, plain_db, plain_auth, connection.prefer_tls())
       let assert Error(_) = connection.open(prefer_plain)
-      let bad_ca = connection.server(driver.MySql, host, port, database, authentication, connection.require_tls())
+
+      let MysqlEndpoint(host:, port:, database:, authentication:) = tls_endpoint
+      let bad_ca =
+        connection.server(
+          driver.MySql,
+          host,
+          port,
+          database,
+          authentication,
+          connection.require_tls(),
+        )
         |> connection.with_option("ssl_cacertfile", "/tmp/gdo-missing-ca.pem")
       let assert Error(_) = connection.open(bad_ca)
       Nil
