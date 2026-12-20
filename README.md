@@ -167,6 +167,10 @@ pub fn find_user_by_email() {
 
 `gdo` supports:
 
+Statements created with `gdo.prepare` are unbound and can be used to inspect SQL
+or validate parameters, but cannot execute. Use `connection.prepare` to create
+a connection-bound statement before calling the execution or query helpers.
+
 - positional placeholders: `?`
 - named placeholders: `:name`
 
