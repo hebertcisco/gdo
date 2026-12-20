@@ -188,16 +188,15 @@ pub fn exec(
   statement: Statement,
   params: List(Param),
 ) -> Result(result.ExecutionResult, Error) {
-  case validate_params(statement, params) {
-    Ok(_) ->
-      case backend(statement) {
-        Bound(contract:, statement_state:) ->
-          driver.exec(contract, statement_state, params)
-        Unbound -> Error(InvalidConfiguration(
-          "A connection-bound statement is required before execution.",
-        ))
+  case backend(statement) {
+    Bound(contract:, statement_state:) ->
+      case validate_params(statement, params) {
+        Ok(_) -> driver.exec(contract, statement_state, params)
+        Error(error) -> Error(error)
       }
-    Error(error) -> Error(error)
+    Unbound -> Error(InvalidConfiguration(
+      "A connection-bound statement is required before execution.",
+    ))
   }
 }
 
@@ -212,16 +211,15 @@ pub fn query_all(
   statement: Statement,
   params: List(Param),
 ) -> Result(result.QueryResult, Error) {
-  case validate_params(statement, params) {
-    Ok(_) ->
-      case backend(statement) {
-        Bound(contract:, statement_state:) ->
-          driver.query_all(contract, statement_state, params)
-        Unbound -> Error(InvalidConfiguration(
-          "A connection-bound statement is required before querying.",
-        ))
+  case backend(statement) {
+    Bound(contract:, statement_state:) ->
+      case validate_params(statement, params) {
+        Ok(_) -> driver.query_all(contract, statement_state, params)
+        Error(error) -> Error(error)
       }
-    Error(error) -> Error(error)
+    Unbound -> Error(InvalidConfiguration(
+      "A connection-bound statement is required before querying.",
+    ))
   }
 }
 
