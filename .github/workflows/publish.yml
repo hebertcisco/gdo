@@ -39,4 +39,12 @@ jobs:
       - name: Publish to Hex
         env:
           HEXPM_API_KEY: ${{ secrets.HEXPM_API_KEY }}
-        run: gleam publish -y
+        run: |
+          PACKAGE_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' gleam.toml)"
+          PACKAGE_MAJOR="${PACKAGE_VERSION%%.*}"
+
+          if [ "$PACKAGE_MAJOR" -eq 0 ]; then
+            printf 'I am not using semantic versioning\n' | gleam publish -y
+          else
+            gleam publish -y
+          fi
