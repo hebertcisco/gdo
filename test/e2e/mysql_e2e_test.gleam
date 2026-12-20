@@ -1,4 +1,6 @@
 import gdo/connection
+import envoy
+import gdo/driver
 import gdo/error
 import gdo/result
 import gdo/row
@@ -6,6 +8,37 @@ import gdo/value.{Int, Named, Positional, String}
 import gleam/option.{None, Some}
 import support/mysql
 import support/suite
+
+pub fn mysql_tls_modes_require_verified_tls_integration_test() {
+  case suite.is_e2e() {
+    False -> Nil
+    True -> {
+      let assert Ok(tls_url) = envoy.get("MYSQL_TLS_URL")
+      let assert Ok(plain_url) = envoy.get("MYSQL_PLAIN_URL")
+      let assert Ok(ca_file) = envoy.get("MYSQL_TLS_CA_FILE")
+      let assert Ok(tls_config) = mysql.config_from_url(tls_url)
+      let assert Ok(plain_config) = mysql.config_from_url(plain_url)
+      let assert driver.ServerDatabase(driver.NetworkEndpoint(host:, port:, database:, authentication:, ..)) = connection.config_target(tls_config)
+      let tls_config = connection.server(driver.MySql, host, port, database, authentication, connection.require_tls())
+        |> connection.with_option("ssl_cacertfile", ca_file)
+      let assert Ok(conn) = connection.open(tls_config)
+      let assert Ok(_) = connection.close(conn)
+      let prefer_config = connection.server(driver.MySql, host, port, database, authentication, connection.prefer_tls())
+        |> connection.with_option("ssl_cacertfile", ca_file)
+      let assert Ok(conn) = connection.open(prefer_config)
+      let assert Ok(_) = connection.close(conn)
+      let assert driver.ServerDatabase(driver.NetworkEndpoint(host: plain_host, port: plain_port, database: plain_db, authentication: plain_auth, ..)) = connection.config_target(plain_config)
+      let require_plain = connection.server(driver.MySql, plain_host, plain_port, plain_db, plain_auth, connection.require_tls())
+      let assert Error(_) = connection.open(require_plain)
+      let prefer_plain = connection.server(driver.MySql, plain_host, plain_port, plain_db, plain_auth, connection.prefer_tls())
+      let assert Error(_) = connection.open(prefer_plain)
+      let bad_ca = connection.server(driver.MySql, host, port, database, authentication, connection.require_tls())
+        |> connection.with_option("ssl_cacertfile", "/tmp/gdo-missing-ca.pem")
+      let assert Error(_) = connection.open(bad_ca)
+      Nil
+    }
+  }
+}
 
 pub fn mysql_roundtrip_integration_test() {
   case suite.is_e2e() {

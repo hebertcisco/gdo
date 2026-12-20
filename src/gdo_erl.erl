@@ -184,9 +184,19 @@ to_binary(Value) ->
 
 mysql_ssl_options(<<"disable_tls">>, _Options) ->
     [];
-mysql_ssl_options(_, Options) ->
+mysql_ssl_options(<<"prefer_tls">>, Options) ->
+    %% The mysql client negotiates TLS whenever ssl options are present and
+    %% fails the connection if the server does not advertise CLIENT_SSL.
+    %% Keep prefer_tls secure: it does not silently retry in plaintext.
+    mysql_verified_ssl_options(Options);
+mysql_ssl_options(<<"require_tls">>, Options) ->
+    mysql_verified_ssl_options(Options);
+mysql_ssl_options(_, _Options) ->
+    erlang:error(invalid_tls_mode).
+
+mysql_verified_ssl_options(Options) ->
     SslOptions =
-        [{verify, verify_none}, {server_name_indication, disable}] ++
+        [{verify, verify_peer}] ++
         maybe_ssl_cacertfile(Options),
     [{ssl, SslOptions}].
 
